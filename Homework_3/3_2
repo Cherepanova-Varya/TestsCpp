@@ -1,0 +1,148 @@
+#include <iostream>
+#include <vector>
+#include <string>
+#include <stdexcept>
+
+// Добавлена шаблонная функция CountSimilar, вызываемая командой sim которая считает в указанном журнале количество пар
+// с указанным вторым элементом. Это осмысленно, так как для журнала room она возвращает количество 
+// записей в конкретной аудитории, а для журнала course - количесво слотов, занятых в расписании данным предметом.
+// concept требует, чтобы элементы такого типа можно было выводить в ostream и сравнивать оператором ==. Не скомпилируется,
+// например, Pair<void,void> или если передать какой-нибудь класс, для которого не перегружены соответсвующие операторы.
+
+template <typename T>
+concept NeedForPair = requires (std::ostream os, const T & a, const T & b) {
+	os << a;
+	a == b;
+};
+
+template <NeedForPair F, NeedForPair S>
+class Pair {
+private:
+	F first;
+	S second;
+public:
+	Pair(F First, S Second): first(First), second(Second) {}
+	F get_first() const { return first; }
+	S get_second() const { return second; }
+	bool operator==(const Pair& other) const {
+	  if (first == other.first && second == other.second) {
+			return true;
+		}
+		return false;
+	}
+	friend std::ostream& operator<<(std::ostream& os, const Pair& pair) {
+		os << "(" << pair.first << ", " << pair.second << ")";
+		return os;
+	}
+};
+
+template<NeedForPair F, NeedForPair S>
+int CountSimilar(const std::vector<Pair<F,S>>& journal, const S& second) {
+	int ans = 0;
+	for (const auto& c : journal) {
+	  if (c.get_second() == second) {
+			ans += 1;
+		}
+	}
+	return ans;
+}
+
+int main() {
+	std::vector<Pair<std::string, int>> room;
+	std::vector<Pair<int, std::string>> course;
+	std::string command{""}, journal{""};
+	std::cin >> command;
+	while (command != "quit") {
+		try {
+			if (command == "put") {
+				std::cin >> journal;
+				if (journal == "room") {
+					std::string name;
+					int aud;
+					std::cin >> name >> aud;
+					room.emplace_back(name, aud);
+				} else if (journal == "course") {
+					int slot;
+					std::string title;
+					std::cin >> slot >> title;
+					course.emplace_back(slot, title);
+				} else {
+					throw std::invalid_argument("unknown command");
+				}
+			} else if (command == "print") {
+				std::cin >> journal;
+				if (journal == "room") {
+					for (const auto& c : room) {
+						std::cout << c << " ";
+					}
+				} else if (journal == "course") {
+					for (const auto& c : course) {
+						std::cout << c << " ";
+					}
+				} else {
+				  throw std::invalid_argument("unknown command");
+				}
+				std::cout << "\n";
+			} else if (command == "find") {
+				std::cin >> journal;
+				std::string name;
+				std::cin >> name;
+				bool flag = false;
+				for (const auto& c : room) {
+					if (c.get_first() == name) {
+						flag = true;
+						std::cout << c << "\n";
+						break;
+					}
+				}
+				if (!flag) {
+					throw std::out_of_range("pair is not found");
+				}
+			} else if (command == "eq") {
+				std::cin >> journal;
+				int i, j;
+				std::cin >> i >> j;
+				if (journal == "room") {
+					if (i >= static_cast<int>(room.size()) || i < 0 || j >= static_cast<int>(room.size()) || j < 0) {
+						throw std::out_of_range("bad index");
+					}
+					if (room[i] == room[j]) {
+						std::cout << "equal" << "\n";
+					} else {
+						std::cout << "not equal" << "\n";
+					}
+				} else if (journal == "course") {
+					if (i >= static_cast<int>(course.size()) || j >= static_cast<int>(course.size())) {
+						throw std::out_of_range("bad index");
+					}
+					if (course[i] == course[j]) {
+						std::cout << "equal" << "\n";
+					} else {
+						std::cout << "not equal" << "\n";
+					}
+				} else {
+					throw std::invalid_argument("unknown command");
+				}
+			} else if (command == "sim") {
+				std::cin >> journal;
+				if (journal == "room") {
+					int aud;
+					std::cin >> aud;
+					std::cout << CountSimilar<std::string, int>(room, aud) << "\n";
+				} else if (journal == "course") {
+					std::string sub;
+					std::cin >> sub;
+					std::cout << CountSimilar<int, std::string>(course, sub) << "\n";
+				} else {
+					throw std::invalid_argument("unknown command");
+				}
+			} else {
+				throw std::invalid_argument("unknown command");
+			}
+
+		} catch (const std::exception& e) {
+			std::cout << "error: " << e.what() << "\n";
+		}
+		std::cin >> command;
+	}
+}
