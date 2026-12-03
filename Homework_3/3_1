@@ -1,0 +1,119 @@
+#include <exception>
+#include <iostream>
+#include <sstream>
+#include <string>
+#include <vector>
+
+// добавленная команда best выводит последний лучший результат в журнале лабораторных, 
+// либо бросает ошибку StateError при пустом журнале
+
+class LabError : public std::exception {
+private:
+	std::string Message;
+public:
+	LabError(std::string mes): Message(mes) {}
+	const char* what() const noexcept override { return Message.c_str(); }
+};
+
+class ParseError : public LabError {
+public:
+	ParseError(std::string mes): LabError(mes) {}
+};
+
+class RangeError : public LabError {
+public:
+	RangeError(std::string mes): LabError(mes) {}
+};
+
+class StateError : public LabError {
+public:
+	StateError(std::string mes): LabError(mes) {}
+};
+
+void Add(std::vector<std::string>& parts, std::vector<std::pair<int,int>>& lab_journal) {
+	if (parts.size() != 3) {
+		throw ParseError("incorrect number of parameters");
+	}
+	try {
+		int id = std::stoi(parts[1]);
+		int score = std::stoi(parts[2]);
+		if (score < 0 || score > 10) {
+			throw RangeError("score out of range");
+		}
+		lab_journal.push_back({id, score});
+	} catch (const RangeError& e) {
+		throw RangeError("score out of range");
+	} catch (...) {
+		throw ParseError("incorrect data");
+	}
+}
+
+void Undo(std::vector<std::pair<int, int>>& lab_journal) {
+  if (lab_journal.empty()) {
+		throw StateError("nothing to undo");
+	} else {
+		lab_journal.pop_back();
+	}
+}
+
+void List(std::vector<std::pair<int, int>>& lab_journal) {
+	if (lab_journal.empty()) {
+		std::cout << "(empty)" << "\n";
+	} else {
+	  for (auto q: lab_journal) {
+			std::cout << q.first << ":" << q.second << " ";
+		}
+		std::cout << "\n";
+	}
+}
+
+void Best(std::vector<std::pair<int, int>>& lab_journal) {
+	if (lab_journal.empty()) {
+		throw StateError("journal is empty");
+	} else {
+		std::pair<int, int> best = lab_journal[0];
+		for (int i = 1; i < static_cast<int>(lab_journal.size()); ++i) {
+		  if (lab_journal[i].second >= best.second) {
+				best = lab_journal[i];
+			}
+		}
+		std::cout << "The last best result is " << best.first << ":" << best.second << "\n";
+	}
+}
+
+int main() {
+	std::vector<std::pair<int, int>> lab_journal;
+	std::string command("");
+	while (command != "stop") {
+		std::string line;
+		std::getline(std::cin, line);
+		std::istringstream in(line);
+		std::vector<std::string> parts;
+		std::string p;
+		while (in >> p) {
+			parts.push_back(p);
+		}
+		if (!parts.empty()) {
+			command = parts[0];
+		} else {
+			continue;
+		}
+		try {
+			if (command == "add") {
+				Add(parts, lab_journal);
+			} else if (command == "undo") {
+				Undo(lab_journal);
+			} else if (command == "list") {
+				List(lab_journal);
+			} else if (command == "best") {
+				Best(lab_journal);
+			} else if (command == "stop") {
+				continue;
+			} else {
+				throw ParseError("unknown command");
+			}
+		} catch(const LabError& e) {
+			std::cout << "error: " << e.what() << "\n";
+		}
+	}
+}
