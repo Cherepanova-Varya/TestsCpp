@@ -1,0 +1,70 @@
+#include <iostream>
+#include <string>
+#include <stdexcept>
+
+// Моделирую лабораторный принтер (как в примере из задачи), занятость отслеживаю с помощью bool флага acquired_
+// Добавила метод rename, который изменяет имя принтера, заданное при создании и выводит соответствующее сообщение об этом 
+// (продемонстрировано в main в первой части - без исключения)
+// При исключении RAII срабатывает, так как ресурс становится свободен - логическая переменная acquired_ = false. Это напрямую видно в 
+// выводе main.
+
+class PrinterGuard {
+private:
+	std::string printer_name;
+	bool& printer_acquired;
+public:
+	PrinterGuard(std::string name, bool& acquired_) : printer_name(name) , printer_acquired(acquired_) {
+		printer_acquired = true;
+		std::cout << "acquired " << printer_name << "\n";
+	}
+
+	PrinterGuard(const PrinterGuard&) = delete;
+	PrinterGuard& operator=(const PrinterGuard&) = delete;
+
+	void use() {
+		std::cout << "using " << printer_name << "\n";
+	}
+
+	void rename(std::string new_name) {
+		printer_name = new_name;
+		std::cout << "renamed to " << printer_name << "\n";
+	}
+
+	~PrinterGuard() {
+		printer_acquired = false;
+		std::cout << "released " << printer_name << "\n";
+	}
+};
+
+int main() {
+	bool acquired_ = false;
+	try {
+		PrinterGuard LabPrinter("lab-printer", acquired_);
+		LabPrinter.rename("super-lab-printer");
+		LabPrinter.use();
+	} catch (...) {
+		std::cout << "error: simulated failure" << "\n";
+	}
+
+	if (!acquired_) {
+		std::cout << "free" << "\n";
+	} else {
+		std::cout << "busy" << "\n";
+	}
+
+	try {
+		PrinterGuard LabPrinter("lab-printer", acquired_);
+		throw std::exception();
+		LabPrinter.use();
+	}
+	catch (...) {
+		std::cout << "error: simulated failure" << "\n";
+	}
+
+	if (!acquired_) {
+		std::cout << "free" << "\n";
+	} else {
+		std::cout << "busy" << "\n";
+	}
+
+}
