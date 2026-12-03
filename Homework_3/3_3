@@ -1,0 +1,165 @@
+#include <iostream>
+#include <string>
+#include <map>
+
+// copy-and-swap в операторе присваивания копированием внутри класса Draft& operator=(const Draft& other)
+// move-and-swap в операторе присваивания перемещением внутри класса Draft& operator=(Draft&& other)
+// оба они создают временную копию объекта (соответственно в конструкторах копирования и перемещения) и обменивают ресурсы через отдельный 
+// метод swap. Перемещающий констуктор заодно опустошает поля объкта, из которого мы забрали ресурс.
+// При самоперемещении move a a проверка в начале оператора присваивания перемещением определит это и вернёт сам же объект, поэтому 
+// никакие данные, хранящиеся в a и его поведение не изменятся.
+// Я также добавила несколько проверок на существование вызываемых черновиков и соответсвующий вывод при ошибках вызова. А в фукнциях append,
+// move и copy (для черновика, в который перемещаем) создаётся пустой черновик, если его раньше не было - это логично, если пользователь просто 
+// забыл формально написать new сначала.
+
+class Draft {
+private:
+	char* data;
+	size_t size;
+	size_t capacity;
+
+public:
+
+	Draft(): capacity(8), size(0) {
+		data = new char[capacity];
+	}
+
+	void swap(Draft& other) noexcept {
+		std::swap(data, other.data);
+		std::swap(size, other.size);
+		std::swap(capacity, other.capacity);
+	}
+
+	Draft(const Draft& other) : data(nullptr), size(other.size), capacity(other.capacity) {
+		if (other.data != nullptr) {
+			data = new char[capacity];
+			for (int i = 0; i < size; ++i) {
+				data[i] = other.data[i];
+			}
+		}
+	}
+
+	Draft& operator=(const Draft& other) {
+		if (this == &other) {
+			return *this;
+		}
+		Draft mid(other);
+		swap(mid);
+		return *this;
+	}
+
+	Draft(Draft&& other) noexcept: data(other.data), size(other.size), capacity(other.capacity) {
+		other.data = nullptr;
+		other.size = 0;
+		other.capacity = 0;
+	}
+
+	Draft& operator=(Draft&& other) noexcept {
+	  if (this == &other) {
+			return *this;
+		}
+		Draft mid(std::move(other));
+		swap(mid);
+		return *this;
+	}
+
+	void append(const std::string& line) {
+		int len = line.size();
+		if (size + len <= capacity) {
+		  for (int i = 0; i < len; ++i) {
+				data[size + i] = line[i];
+			}
+			size += len;
+		} else {
+			size_t new_capacity{capacity * 2 + len};
+			char* new_data = new char[new_capacity];
+			for (int i = 0; i < size; ++i) {
+				new_data[i] = data[i];
+			}
+			for (int i = 0; i < len; ++i) {
+				new_data[size + i] = line[i];
+			}
+			delete[] data;
+			data = new_data;
+			size = size + len;
+			capacity = new_capacity;
+		}
+	}
+
+	void clear() {
+		size = 0;
+	}
+
+	friend std::ostream& operator<<(std::ostream& os, const Draft& draft) {
+		if (draft.size == 0) {
+			os << "(empty)";
+		} else {
+			for (size_t i = 0; i < draft.size; ++i) {
+				os << draft.data[i];
+			}
+		}
+		return os;
+	}
+
+  ~Draft() {
+		delete[] data;
+	}
+};
+
+int main() {
+	std::map<std::string, Draft> drafts;
+	std::string command{""};
+	std::cin >> command;
+	while (command != "quit") {
+	  if (command == "new") {
+			std::string name;
+			std::cin >> name;
+		  if (drafts.count(name) == 0) {
+				drafts[name] = Draft();
+			} else {
+				drafts[name].clear();
+			}
+		} else if (command == "append") {
+			std::string name, text;
+			std::cin >> name >> text;
+		  if (drafts.count(name) == 0) {
+				drafts[name] = Draft();
+			}
+			drafts[name].append(text);
+		} else if (command == "copy") {
+			std::string dst, src;
+			std::cin >> dst >> src;
+			if (drafts.count(dst) == 0) {
+				drafts[dst] = Draft();
+			}
+			if (drafts.count(src) != 0) {
+				drafts[dst] = drafts[src];
+			} else {
+				std::cout << "the object to be copied was not found" << "\n";
+			}
+		} else if (command == "move") {
+			std::string dst, src;
+			std::cin >> dst >> src;
+			if (drafts.count(dst) == 0) {
+				drafts[dst] = Draft();
+			}
+			if (drafts.count(src) != 0) {
+				drafts[dst] = std::move(drafts[src]);
+			} else {
+				std::cout << "the object to be moved was not found" << "\n";
+			}
+		} else if (command == "show") {
+			std::string name;
+			std::cin >> name;
+			if (drafts.count(name) != 0) {
+				std::cout << drafts[name] << "\n";
+			} else {
+				std::cout << "the object to be shown was not found" << "\n";
+			}
+		} else {
+			std::cout << "unknown command" << "\n";
+		}
+		std::cin >> command;
+	}
+	return 0;
+}
