@@ -1,0 +1,81 @@
+#include <algorithm>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <stdexcept>
+#include <functional>
+
+// В качестве доп. команды выбрала filter_priority - фильтрация по приоритету (оставляем приоритеты только больше заданных),
+// Реализую через лямбду, которую сохраняю в едином с filter_course std::function и передаю в единую с ней функцию Filter, 
+// которая и занимается удалением лишего из массива данных
+
+struct Request{
+	int id;
+	int course;
+	int priority;
+};
+
+class ComparisonByPriority {
+public:
+	bool operator()(const Request& x, const Request& y) const {
+		return x.priority > y.priority;
+	}
+};
+
+void Filter(std::vector<Request>& v, std::function<bool(const Request&)> predicat) {
+	int i = 0;
+	while (i < static_cast<int>(v.size())) {
+		if (!predicat(v[i])) {
+			v.erase(v.begin() + i);
+		} else {
+			++i;
+		}
+	}
+}
+
+int main() {
+	std::vector<Request> requests;
+	std::string command;
+	std::cin >> command;
+	std::function<bool(const Request&)> limit;
+	while (command != "quit") {
+		try {
+			if (command == "add") {
+				int id, course, priority;
+				std::cin >> id >> course >> priority;
+				requests.emplace_back(id, course, priority);
+			} else if (command == "print") {
+				if (requests.empty()) {
+					std::cout << "(empty)" << "\n";
+				} else {
+					for (auto c : requests) {
+						std::cout << c.id << ":" << c.course << ":" << c.priority << " ";
+					}
+					std::cout << "\n";
+				}
+			} else if (command == "filter_course") {
+				int c;
+				std::cin >> c;
+				limit = [c](const Request& x) {
+					return c == x.course;
+				};
+				Filter(requests, limit);
+			} else if (command == "sort_priority") {
+				std::sort(requests.begin(), requests.end(), ComparisonByPriority());
+			} else if (command == "filter_priority") {
+				int p;
+				std::cin >> p;
+				limit = [p](const Request& x) {
+					return p <= x.priority;
+				};
+				Filter(requests, limit);
+			} else {
+				throw std::invalid_argument("unknown command");
+			}
+		}
+		catch (const std::exception& e) {
+			std::cout << "error" << "\n";
+		}
+		std::cin >> command;
+	}
+}
